@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:youtube_tool.ViewModels"
+        xmlns:models="using:youtube_tool.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="850" d:DesignHeight="650"
@@ -92,7 +93,7 @@
                             </StackPanel>
 
                             <Border Background="#18181B" CornerRadius="6" Padding="10" Margin="0,2,0,0">
-                                <TextBlock Text="✨ 일괄 저장 대상: [MP4 고화질 동영상] + [MP3 음원] + [원본 썸네일] + [상세 메타데이터 TXT]"
+                                <TextBlock Text="{Binding BatchTargetSummary}"
                                            Foreground="#38BDF8" FontSize="12" FontWeight="SemiBold"/>
                             </Border>
                         </StackPanel>
@@ -102,6 +103,27 @@
                 <!-- SETTINGS &amp; DOWNLOAD CARD -->
                 <Border Background="#27272A" CornerRadius="12" Padding="20" BorderBrush="#3F3F46" BorderThickness="1">
                     <StackPanel Spacing="16">
+                        <!-- Audio Output Format Selection -->
+                        <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                            <TextBlock Grid.Row="0" Text="오디오 추출 형식 (DaVinci Resolve 지원)" Foreground="#E4E4E7" FontWeight="Medium" FontSize="14"/>
+                            <ComboBox Grid.Row="1"
+                                      ItemsSource="{Binding AudioFormats}"
+                                      SelectedItem="{Binding SelectedAudioFormat, Mode=TwoWay}"
+                                      IsEnabled="{Binding !IsDownloading}"
+                                      HorizontalAlignment="Stretch"
+                                      Height="38"
+                                      Background="#18181B"
+                                      Foreground="#D4D4D8"
+                                      BorderBrush="#52525B"
+                                      CornerRadius="6">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AudioFormatOption">
+                                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+
                         <!-- Save Folder Selection -->
                         <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
                             <TextBlock Grid.Row="0" Text="저장 경로 폴더" Foreground="#E4E4E7" FontWeight="Medium" FontSize="14"/>

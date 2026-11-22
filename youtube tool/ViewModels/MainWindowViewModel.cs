@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -43,6 +44,15 @@ namespace youtube_tool.ViewModels
 
         [ObservableProperty]
         private Bitmap? _thumbnailImage;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(BatchTargetSummary))]
+        private AudioFormatOption _selectedAudioFormat = AudioFormatOption.All[0];
+
+        public IReadOnlyList<AudioFormatOption> AudioFormats => AudioFormatOption.All;
+
+        public string BatchTargetSummary =>
+            $"✨ 일괄 저장 대상: [MP4 고화질 동영상] + [{SelectedAudioFormat.ShortLabel} 음원] + [원본 썸네일] + [상세 메타데이터 TXT]";
 
         [ObservableProperty]
         private string _saveFolderPath = Path.Combine(
@@ -162,6 +172,8 @@ namespace youtube_tool.ViewModels
                 var progress = new UiProgressAdapter(ReportProgress);
                 var url = VideoUrl.Trim();
 
+                var audioFormat = SelectedAudioFormat.Format;
+
                 if (YouTubeService.IsPlaylistUrl(url))
                 {
                     await _youtubeService.BatchDownloadPlaylistAsync(
@@ -170,6 +182,7 @@ namespace youtube_tool.ViewModels
                         progress,
                         ReportStatus,
                         VideoTitle,
+                        audioFormat,
                         cts.Token);
                 }
                 else
@@ -180,6 +193,7 @@ namespace youtube_tool.ViewModels
                         progress,
                         ReportStatus,
                         VideoTitle,
+                        audioFormat: audioFormat,
                         cancellationToken: cts.Token);
                 }
             }
