@@ -260,6 +260,7 @@ namespace youtube_tool.Services
             IProgress<double> progress,
             Action<string> statusCallback,
             string? customTitle = null,
+            AudioOutputFormat audioFormat = AudioOutputFormat.Mp3,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -325,6 +326,7 @@ namespace youtube_tool.Services
                         trackProgress,
                         msg => statusCallback(prefix + msg),
                         usedNames: usedNames,
+                        audioFormat: audioFormat,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
@@ -375,6 +377,7 @@ namespace youtube_tool.Services
             Action<string> statusCallback,
             string? customTitle = null,
             ISet<string>? usedNames = null,
+            AudioOutputFormat audioFormat = AudioOutputFormat.Mp3,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -430,9 +433,10 @@ namespace youtube_tool.Services
                 }
             }
 
+            var formatOption = AudioFormatOption.FromFormat(audioFormat);
             string basePath = Path.Combine(outputFolder, safeTitle);
             string videoPath = $"{basePath}.mp4";
-            string audioPath = $"{basePath}.mp3";
+            string audioPath = $"{basePath}.{formatOption.Extension}";
             string thumbPath = $"{basePath}_thumbnail.jpg";
             string infoPath = $"{basePath}_info.txt";
 
@@ -461,7 +465,7 @@ namespace youtube_tool.Services
                 : null;
 
             string? firstError = null;
-            bool mp3Completed = false;
+            bool audioCompleted = false;
             bool mp4Completed = false;
 
             try
@@ -507,8 +511,8 @@ namespace youtube_tool.Services
                         cancellationToken).AsTask()
                     : Task.CompletedTask;
 
-                // 오디오 다운로드가 끝나는 즉시 (비디오 다운로드를 기다리지 않고) MP3 변환을 병렬 시작
-                Task mp3Task = Task.Run(async () =>
+                // 오디오 다운로드가 끝나는 즉시 (비디오 다운로드를 기다리지 않고) 오디오 변환을 병렬 시작
+                Task audioTask = Task.Run(async () =>
                 {
                     if (effectiveAudioStream == null || audioTempPath == null)
                     {
@@ -520,9 +524,14 @@ namespace youtube_tool.Services
                     try
                     {
                         await audioDownloadTask.ConfigureAwait(false);
-                        statusCallback("3/4: 오디오(MP3) 변환 중...");
-                        await ConvertToMp3Async(audioTempPath, audioPath, cancellationToken).ConfigureAwait(false);
-                        mp3Completed = true;
+                        statusCallback($"3/4: 오디오({formatOption.ShortLabel}) 변환 중...");
+                        await ConvertAudioAsync(
+                            audioTempPath,
+                            audioPath,
+                            formatOption,
+                            effectiveAudioStream.Container == Container.Mp4,
+                            cancellationToken).ConfigureAwait(false);
+                        audioCompleted = true;
                     }
                     catch (OperationCanceledException)
                     {
@@ -569,11 +578,11 @@ namespace youtube_tool.Services
                     }
                 }, cancellationToken);
 
-                await Task.WhenAll(thumbTask, infoTask, mp3Task, mp4Task).ConfigureAwait(false);
+                await Task.WhenAll(thumbTask, infoTask, audioTask, mp4Task).ConfigureAwait(false);
 
                 progress.Report(1.0);
                 statusCallback(firstError == null
-                    ? "✅ 썸네일, 메타데이터, 오디오(MP3), 동영상(MP4) 일괄 다운로드 완료!"
+                    ? $"✅ 썸네일, 메타데이터, 오디오({formatOption.ShortLabel}), 동영상(MP4) 일괄 다운로드 완료!"
                     : $"⚠️ 일부 파일 저장 실패 - {firstError}");
                 return firstError == null;
             }
@@ -585,7 +594,7 @@ namespace youtube_tool.Services
 
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    if (!mp3Completed) TryDeleteFile(audioPath);
+                    if (!audioCompleted) TryDeleteFile(audioPath);
                     if (!mp4Completed) TryDeleteFile(videoPath);
                 }
             }
@@ -649,20 +658,50 @@ namespace youtube_tool.Services
             }
         }
 
-        private static async Task ConvertToMp3Async(string audioTempPath, string audioOutputPath, CancellationToken cancellationToken)
+        private static async Task ConvertAudioAsync(
+            string audioTempPath,
+            string audioOutputPath,
+            AudioFormatOption formatOption,
+            bool isSourceMp4Container,
+            CancellationToken cancellationToken)
         {
-            var args = new[]
+            if (formatOption.Format == AudioOutputFormat.M4a && isSourceMp4Container)
+            {
+                var copyArgs = BuildAudioConvertArgs(audioTempPath, audioOutputPath, "-c:a", "copy", "-movflags", "+faststart");
+                var (copyExit, _) = await RunFfmpegAsync(copyArgs, cancellationToken).ConfigureAwait(false);
+                if (copyExit == 0)
+                    return;
+            }
+
+            string[] codecArgs = formatOption.Format switch
+            {
+                AudioOutputFormat.Mp3 => ["-c:a", "libmp3lame", "-q:a", "0"],
+                AudioOutputFormat.Wav => ["-c:a", "pcm_s16le"],
+                AudioOutputFormat.M4a => ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+                AudioOutputFormat.Flac => ["-c:a", "flac"],
+                AudioOutputFormat.Aiff => ["-c:a", "pcm_s16be"],
+                _ => throw new ArgumentOutOfRangeException(nameof(formatOption), formatOption.Format, "지원하지 않는 오디오 형식입니다.")
+            };
+
+            var args = BuildAudioConvertArgs(audioTempPath, audioOutputPath, codecArgs);
+            var (exitCode, stdErr) = await RunFfmpegAsync(args, cancellationToken).ConfigureAwait(false);
+            if (exitCode != 0)
+                throw new InvalidOperationException($"FFmpeg {formatOption.ShortLabel} 변환 실패 (종료 코드 {exitCode}): {TrimError(stdErr)}");
+        }
+
+        private static List<string> BuildAudioConvertArgs(string audioTempPath, string audioOutputPath, params string[] codecArgs)
+        {
+            var args = new List<string>
             {
                 "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                 "-i", audioTempPath,
-                "-vn", "-c:a", "libmp3lame", "-q:a", "0",
-                "-threads", Environment.ProcessorCount.ToString(),
-                audioOutputPath
+                "-vn"
             };
-
-            var (exitCode, stdErr) = await RunFfmpegAsync(args, cancellationToken).ConfigureAwait(false);
-            if (exitCode != 0)
-                throw new InvalidOperationException($"FFmpeg MP3 변환 실패 (종료 코드 {exitCode}): {TrimError(stdErr)}");
+            args.AddRange(codecArgs);
+            args.Add("-threads");
+            args.Add(Environment.ProcessorCount.ToString());
+            args.Add(audioOutputPath);
+            return args;
         }
 
         private static T? SelectBestVideoStream<T>(IEnumerable<T> streams) where T : IVideoStreamInfo =>
