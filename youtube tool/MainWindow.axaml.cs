@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -27,23 +28,34 @@ namespace youtube_tool
 
         private async void SelectFolder_Click(object? sender, RoutedEventArgs e)
         {
-            var topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel != null)
+            try
             {
-                var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                var topLevel = TopLevel.GetTopLevel(this);
+                if (topLevel != null)
                 {
-                    Title = "다운로드 저장 폴더 선택",
-                    AllowMultiple = false
-                });
-
-                if (folders.Count > 0 && DataContext is MainWindowViewModel vm)
-                {
-                    string? localPath = folders[0].TryGetLocalPath();
-                    if (string.IsNullOrEmpty(localPath))
+                    var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
                     {
-                        localPath = Uri.UnescapeDataString(folders[0].Path.LocalPath);
+                        Title = "다운로드 저장 폴더 선택",
+                        AllowMultiple = false
+                    });
+
+                    if (folders.Count > 0 && DataContext is MainWindowViewModel vm)
+                    {
+                        string? localPath = folders[0].TryGetLocalPath();
+                        if (string.IsNullOrEmpty(localPath))
+                        {
+                            localPath = Uri.UnescapeDataString(folders[0].Path.LocalPath);
+                        }
+                        vm.SaveFolderPath = localPath;
                     }
-                    vm.SaveFolderPath = localPath;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[youtube tool] SelectFolder_Click error: {ex.Message}");
+                if (DataContext is MainWindowViewModel vm)
+                {
+                    vm.StatusMessage = $"❌ 폴더 선택 실패: {ex.Message}";
                 }
             }
         }
