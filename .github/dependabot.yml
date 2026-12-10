@@ -1,0 +1,22 @@
+# Avalonia 업데이트를 주 1회 PR 로 받는다 (bms editer 와 같은 방식).
+#
+# Avalonia 패키지는 한 버전으로 맞물려 움직여야 한다. 하나만 올라가면 런타임에
+# MissingMethodException 으로 창이 안 뜰 수 있어서 한 그룹으로 묶는다.
+# 메이저(12 -> 13)는 API 가 바뀌므로 자동 PR 에서 빼고 손으로 옮긴다.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/youtube tool"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    allow:
+      - dependency-name: "Avalonia*"
+    groups:
+      avalonia:
+        patterns: ["Avalonia*"]
+    ignore:
+      - dependency-name: "Avalonia*"
+        update-types: ["version-update:semver-major"]
