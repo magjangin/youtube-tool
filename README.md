@@ -6,7 +6,7 @@
 <br/><br/>
 
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
-![Avalonia UI](https://img.shields.io/badge/Avalonia%20UI-12.0.5-8B5CF6?logo=avalonia&logoColor=white)
+![Avalonia UI](https://img.shields.io/badge/Avalonia%20UI-12.2.1-8B5CF6?logo=avalonia&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?logo=windows&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-1.1.0-E50914)
 
