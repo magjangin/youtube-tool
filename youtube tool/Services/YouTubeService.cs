@@ -559,10 +559,12 @@ namespace youtube_tool.Services
                         await Task.WhenAll(audioDownloadTask, videoDownloadTask).ConfigureAwait(false);
                         progress.Report(0.82);
                         statusCallback("4/4: 동영상(MP4) 초고속 무손실 병합 중...");
+                        bool videoIsH264 = effectiveVideoStream is IVideoStreamInfo vs && IsH264Codec(vs.VideoCodec);
                         await MuxToMp4Async(
                             videoTempPath,
                             sharedMuxedSource ? null : audioTempPath,
                             effectiveAudioStream?.Container == Container.Mp4,
+                            videoIsH264,
                             videoPath,
                             cancellationToken).ConfigureAwait(false);
                         mp4Completed = true;
@@ -704,13 +706,24 @@ namespace youtube_tool.Services
             return args;
         }
 
-        private static T? SelectBestVideoStream<T>(IEnumerable<T> streams) where T : IVideoStreamInfo =>
-            streams
+        private static bool IsH264Codec(string? videoCodec) =>
+            !string.IsNullOrWhiteSpace(videoCodec) &&
+            (videoCodec.StartsWith("avc", StringComparison.OrdinalIgnoreCase) ||
+             videoCodec.Contains("h264", StringComparison.OrdinalIgnoreCase));
+
+        private static T? SelectBestVideoStream<T>(IEnumerable<T> streams) where T : IVideoStreamInfo
+        {
+            var list = streams as IList<T> ?? streams.ToList();
+            // DaVinci Resolve 호환을 위해 H.264(avc1) 스트림을 최우선으로 선택하고, 없을 때만 타 코덱으로 폴백한다.
+            var h264 = list.Where(s => IsH264Codec(s.VideoCodec)).ToList();
+            var pool = h264.Count > 0 ? h264 : list;
+            return pool
                 .OrderByDescending(s => s.VideoQuality.MaxHeight)
                 .ThenByDescending(s => s.VideoQuality.Framerate)
                 .ThenByDescending(s => s.Container == Container.Mp4)
                 .ThenByDescending(s => s.Bitrate)
                 .FirstOrDefault();
+        }
 
         private static List<string> BuildMuxBaseArgs(string videoTempPath, string? audioTempPath)
         {
@@ -736,28 +749,36 @@ namespace youtube_tool.Services
             string videoTempPath,
             string? audioTempPath,
             bool audioIsMp4Container,
+            bool videoIsH264,
             string videoOutputPath,
             CancellationToken cancellationToken)
         {
-            var copyArgs = BuildMuxBaseArgs(videoTempPath, audioTempPath);
-            copyArgs.AddRange(["-c:v", "copy", "-c:a", audioIsMp4Container ? "copy" : "aac"]);
-            if (!audioIsMp4Container)
-                copyArgs.AddRange(["-b:a", "192k"]);
-            copyArgs.AddRange([
-                "-movflags", "+faststart",
-                "-threads", Environment.ProcessorCount.ToString(),
-                videoOutputPath
-            ]);
+            if (videoIsH264)
+            {
+                var copyArgs = BuildMuxBaseArgs(videoTempPath, audioTempPath);
+                copyArgs.AddRange(["-c:v", "copy", "-c:a", audioIsMp4Container ? "copy" : "aac"]);
+                if (!audioIsMp4Container)
+                    copyArgs.AddRange(["-b:a", "192k"]);
+                copyArgs.AddRange([
+                    "-movflags", "+faststart",
+                    "-threads", Environment.ProcessorCount.ToString(),
+                    videoOutputPath
+                ]);
 
-            var (exitCode, _) = await RunFfmpegAsync(copyArgs, cancellationToken).ConfigureAwait(false);
-            if (exitCode == 0)
-                return;
+                var (exitCode, _) = await RunFfmpegAsync(copyArgs, cancellationToken).ConfigureAwait(false);
+                if (exitCode == 0)
+                    return;
+            }
 
-            // 스트림 복사 실패 시 호환성 있는 H.264 + AAC로 자동 재시도
+            // H.264 스트림이 없거나 스트림 복사 실패 시 DaVinci Resolve 호환 H.264 + AAC로 인코딩
             var encodeArgs = BuildMuxBaseArgs(videoTempPath, audioTempPath);
             encodeArgs.AddRange([
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                "-c:a", "aac", "-b:a", "192k",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                "-c:a", audioIsMp4Container ? "copy" : "aac"
+            ]);
+            if (!audioIsMp4Container)
+                encodeArgs.AddRange(["-b:a", "192k"]);
+            encodeArgs.AddRange([
                 "-movflags", "+faststart",
                 "-threads", Environment.ProcessorCount.ToString(),
                 videoOutputPath
