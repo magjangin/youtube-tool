@@ -2,7 +2,7 @@
 
 ## 1. 기술 스택
 - **런타임 & 타겟:** `.NET 10.0` (`net10.0`, `win-x64` Self-Contained SingleFile)
-- **UI 프레임워크:** `Avalonia` / `Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` `12.2.1`
+- **UI 프레임워크:** `Avalonia` / `Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` `12.2.2`
 - **MVVM:** `CommunityToolkit.Mvvm` `8.4.2`
 - **YouTube 추출:** `YoutubeExplode` `6.6.2` (및 `YoutubeExplode.Converter` `6.6.2`)
 - **FFmpeg 런타임:** `Xabe.FFmpeg.Downloader` `6.0.2` (최초 1회 `%LOCALAPPDATA%\YouTubeTool\ffmpeg\ffmpeg.exe` 자동 다운로드)
