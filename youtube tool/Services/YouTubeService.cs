@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using YoutubeExplode;
 using YoutubeExplode.Playlists;
 using YoutubeExplode.Videos;
+using YoutubeExplode.Videos.ClosedCaptions;
 using youtube_tool.Models;
 
 namespace youtube_tool.Services
@@ -23,6 +24,7 @@ namespace youtube_tool.Services
         private VideoInfoModel? _cachedVideo;
         private (string VideoId, string ThumbnailUrl, byte[] JpegBytes)? _cachedThumbnail;
         private (string PlaylistId, Playlist Playlist, IReadOnlyList<PlaylistVideo> Tracks, VideoInfoModel Info)? _cachedPlaylist;
+        private (string VideoId, IReadOnlyList<ClosedCaptionTrackInfo> Tracks)? _cachedManualCaptions;
         private bool _disposed;
 
         private static readonly Regex InvalidFileNameRegex = BuildInvalidFileNameRegex();
@@ -84,6 +86,10 @@ namespace youtube_tool.Services
         public static bool IsPlaylistUrl(string url) =>
             VideoId.TryParse(url) is null && PlaylistId.TryParse(url) is not null;
 
+        public static bool IsShortsUrl(string url) =>
+            !string.IsNullOrWhiteSpace(url) &&
+            url.Contains("/shorts/", StringComparison.OrdinalIgnoreCase);
+
         private async Task<IReadOnlyList<PlaylistVideo>> CollectPlaylistVideosAsync(string url, CancellationToken cancellationToken)
         {
             var list = new List<PlaylistVideo>();
@@ -130,13 +136,21 @@ namespace youtube_tool.Services
                 return await GetPlaylistInfoAsync(url, cancellationToken).ConfigureAwait(false);
 
             var videoId = VideoId.Parse(url);
-            return await FetchAndCacheVideoInfoAsync(videoId, cancellationToken).ConfigureAwait(false);
+            return await FetchAndCacheVideoInfoAsync(videoId, IsShortsUrl(url), cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task<VideoInfoModel> FetchAndCacheVideoInfoAsync(VideoId videoId, CancellationToken cancellationToken)
+        private async Task<VideoInfoModel> FetchAndCacheVideoInfoAsync(VideoId videoId, bool isShortsUrl, CancellationToken cancellationToken)
         {
-            var video = await _youtube.Videos.GetAsync(videoId, cancellationToken).ConfigureAwait(false);
-            var highestThumb = video.Thumbnails.OrderByDescending(t => t.Resolution.Area).FirstOrDefault()?.Url ?? string.Empty;
+            var videoTask = _youtube.Videos.GetAsync(videoId, cancellationToken).AsTask();
+            var captionsTask = GetManualCaptionTracksAsync(videoId, cancellationToken);
+            var shortsThumbTask = TryResolveShortsThumbnailUrlAsync(videoId, isShortsUrl, cancellationToken);
+            await Task.WhenAll(videoTask, captionsTask, shortsThumbTask).ConfigureAwait(false);
+
+            var video = videoTask.Result;
+            var manualTracks = captionsTask.Result;
+            var highestThumb = shortsThumbTask.Result
+                ?? video.Thumbnails.OrderByDescending(t => t.Resolution.Area).FirstOrDefault()?.Url
+                ?? string.Empty;
 
             var model = new VideoInfoModel
             {
@@ -148,7 +162,10 @@ namespace youtube_tool.Services
                 ThumbnailUrl = highestThumb,
                 Url = video.Url,
                 Description = video.Description,
-                IsPlaylist = false
+                IsPlaylist = false,
+                ManualCaptions = manualTracks
+                    .Select(t => new CaptionTrackOption(t.Language.Code, t.Language.Name))
+                    .ToList()
             };
 
             lock (_cacheLock)
@@ -157,6 +174,44 @@ namespace youtube_tool.Services
             }
 
             return model;
+        }
+
+        /// <summary>
+        /// 유튜브 쇼츠의 원본 세로(9:16) 썸네일 URL을 조회합니다.
+        /// oardefault.jpg는 쇼츠 전용(일반 가로 영상은 404)이며, /shorts/ URL에서 없을 때만 oar2.jpg를 폴백으로 확인합니다.
+        /// </summary>
+        private async Task<string?> TryResolveShortsThumbnailUrlAsync(VideoId videoId, bool isShortsUrl, CancellationToken cancellationToken)
+        {
+            var oarDefaultUrl = $"https://i.ytimg.com/vi/{videoId.Value}/oardefault.jpg";
+            if (await UrlExistsAsync(oarDefaultUrl, cancellationToken).ConfigureAwait(false))
+                return oarDefaultUrl;
+
+            if (isShortsUrl)
+            {
+                var oar2Url = $"https://i.ytimg.com/vi/{videoId.Value}/oar2.jpg";
+                if (await UrlExistsAsync(oar2Url, cancellationToken).ConfigureAwait(false))
+                    return oar2Url;
+            }
+
+            return null;
+        }
+
+        private async Task<bool> UrlExistsAsync(string url, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Head, url);
+                using var res = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                return res.IsSuccessStatusCode;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>

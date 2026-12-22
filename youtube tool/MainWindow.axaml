@@ -93,8 +93,28 @@
                             </StackPanel>
 
                             <Border Background="#18181B" CornerRadius="6" Padding="10" Margin="0,2,0,0">
-                                <TextBlock Text="{Binding BatchTargetSummary}"
-                                           Foreground="#38BDF8" FontSize="12" FontWeight="SemiBold"/>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{Binding BatchTargetSummary}"
+                                               Foreground="#38BDF8" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding CaptionStatusText}"
+                                               Foreground="#A1A1AA" FontSize="12" TextWrapping="Wrap"/>
+                                    <ComboBox ItemsSource="{Binding AvailableManualCaptions}"
+                                              SelectedItem="{Binding SelectedManualCaption, Mode=TwoWay}"
+                                              IsVisible="{Binding ShowCaptionLanguageSelector}"
+                                              IsEnabled="{Binding !IsDownloading}"
+                                              HorizontalAlignment="Stretch"
+                                              Height="32"
+                                              Background="#27272A"
+                                              Foreground="#E4E4E7"
+                                              BorderBrush="#52525B"
+                                              CornerRadius="6">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="models:CaptionTrackOption">
+                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Grid>
@@ -123,6 +143,13 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                         </Grid>
+
+                        <!-- Manual Lyrics (.lrc) Option -->
+                        <CheckBox IsChecked="{Binding DownloadLyricsLrc, Mode=TwoWay}"
+                                  IsEnabled="{Binding !IsDownloading}"
+                                  Content="업로더 수동 자막이 있으면 가사(.lrc) 함께 저장 (자동 생성 자막 제외)"
+                                  Foreground="#E4E4E7"
+                                  FontSize="13"/>
 
                         <!-- Save Folder Selection -->
                         <Grid RowDefinitions="Auto,Auto" RowSpacing="8">

@@ -25,6 +25,7 @@ namespace youtube_tool.Services
             Action<string> statusCallback,
             string? customTitle = null,
             AudioOutputFormat audioFormat = AudioOutputFormat.Mp3,
+            bool downloadLyricsLrc = true,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -91,6 +92,7 @@ namespace youtube_tool.Services
                         msg => statusCallback(prefix + msg),
                         usedNames: usedNames,
                         audioFormat: audioFormat,
+                        downloadLyricsLrc: downloadLyricsLrc,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
@@ -142,6 +144,8 @@ namespace youtube_tool.Services
             string? customTitle = null,
             ISet<string>? usedNames = null,
             AudioOutputFormat audioFormat = AudioOutputFormat.Mp3,
+            bool downloadLyricsLrc = true,
+            string? preferredCaptionLanguageCode = null,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -170,7 +174,7 @@ namespace youtube_tool.Services
             }
             else
             {
-                var infoTask = FetchAndCacheVideoInfoAsync(videoId, cancellationToken);
+                var infoTask = FetchAndCacheVideoInfoAsync(videoId, IsShortsUrl(url), cancellationToken);
                 var manifestTask = _youtube.Videos.Streams.GetManifestAsync(videoId, cancellationToken).AsTask();
                 await Task.WhenAll(infoTask, manifestTask).ConfigureAwait(false);
                 videoInfo = infoTask.Result;
@@ -203,6 +207,7 @@ namespace youtube_tool.Services
             string audioPath = $"{basePath}.{formatOption.Extension}";
             string thumbPath = $"{basePath}_thumbnail.jpg";
             string infoPath = $"{basePath}_info.txt";
+            string lrcPath = $"{basePath}.lrc";
 
             // 단일 StreamManifest에서 최적 오디오/비디오 스트림 선택
             var audioOnlyStream = streamManifest.GetAudioOnlyStreams()
@@ -231,6 +236,7 @@ namespace youtube_tool.Services
             string? firstError = null;
             bool audioCompleted = false;
             bool mp4Completed = false;
+            bool lrcCompleted = false;
 
             try
             {
@@ -238,6 +244,9 @@ namespace youtube_tool.Services
 
                 var thumbTask = SaveThumbnailAsync(videoInfo, thumbPath, statusCallback, cancellationToken);
                 var infoTask = SaveMetadataAsync(videoInfo, titleToUse, infoPath, statusCallback, cancellationToken);
+                Task<bool> lrcTask = downloadLyricsLrc
+                    ? SaveLyricsLrcAsync(videoId, videoInfo, titleToUse, lrcPath, preferredCaptionLanguageCode, statusCallback, cancellationToken)
+                    : Task.FromResult(false);
 
                 long audioTotalBytes = Math.Max(1L, effectiveAudioStream?.Size.Bytes ?? 0L);
                 long videoTotalBytes = sharedMuxedSource ? 0L : Math.Max(1L, effectiveVideoStream?.Size.Bytes ?? 0L);
@@ -344,11 +353,13 @@ namespace youtube_tool.Services
                     }
                 }, cancellationToken);
 
-                await Task.WhenAll(thumbTask, infoTask, audioTask, mp4Task).ConfigureAwait(false);
+                await Task.WhenAll(thumbTask, infoTask, lrcTask, audioTask, mp4Task).ConfigureAwait(false);
+                lrcCompleted = lrcTask.Result;
 
                 progress.Report(1.0);
+                string lrcLabel = lrcCompleted ? ", 가사(LRC)" : string.Empty;
                 statusCallback(firstError == null
-                    ? $"✅ 썸네일, 메타데이터, 오디오({formatOption.ShortLabel}), 동영상(MP4) 일괄 다운로드 완료!"
+                    ? $"✅ 썸네일, 메타데이터{lrcLabel}, 오디오({formatOption.ShortLabel}), 동영상(MP4) 일괄 다운로드 완료!"
                     : $"⚠️ 일부 파일 저장 실패 - {firstError}");
                 return firstError == null;
             }
@@ -362,6 +373,7 @@ namespace youtube_tool.Services
                 {
                     if (!audioCompleted) TryDeleteFile(audioPath);
                     if (!mp4Completed) TryDeleteFile(videoPath);
+                    if (!lrcCompleted) TryDeleteFile(lrcPath);
                 }
             }
         }

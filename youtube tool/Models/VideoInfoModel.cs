@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace youtube_tool.Models
 {
@@ -13,5 +14,6 @@ namespace youtube_tool.Models
         public string Url { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public bool IsPlaylist { get; set; }
+        public IReadOnlyList<CaptionTrackOption> ManualCaptions { get; set; } = Array.Empty<CaptionTrackOption>();
     }
 }

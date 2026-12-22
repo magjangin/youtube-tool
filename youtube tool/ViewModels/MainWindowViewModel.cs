@@ -37,6 +37,8 @@ namespace youtube_tool.ViewModels
         private bool _isInfoLoaded = false;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CaptionStatusText))]
+        [NotifyPropertyChangedFor(nameof(BatchTargetSummary))]
         private VideoInfoModel? _videoInfo;
 
         [ObservableProperty]
@@ -49,10 +51,54 @@ namespace youtube_tool.ViewModels
         [NotifyPropertyChangedFor(nameof(BatchTargetSummary))]
         private AudioFormatOption _selectedAudioFormat = AudioFormatOption.All[0];
 
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(BatchTargetSummary))]
+        [NotifyPropertyChangedFor(nameof(ShowCaptionLanguageSelector))]
+        [NotifyPropertyChangedFor(nameof(CaptionStatusText))]
+        private bool _downloadLyricsLrc = true;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasManualCaptions))]
+        [NotifyPropertyChangedFor(nameof(ShowCaptionLanguageSelector))]
+        [NotifyPropertyChangedFor(nameof(CaptionStatusText))]
+        [NotifyPropertyChangedFor(nameof(BatchTargetSummary))]
+        private IReadOnlyList<CaptionTrackOption> _availableManualCaptions = Array.Empty<CaptionTrackOption>();
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CaptionStatusText))]
+        private CaptionTrackOption? _selectedManualCaption;
+
         public IReadOnlyList<AudioFormatOption> AudioFormats => AudioFormatOption.All;
 
-        public string BatchTargetSummary =>
-            $"✨ 일괄 저장 대상: [MP4 고화질 동영상] + [{SelectedAudioFormat.ShortLabel} 음원] + [원본 썸네일] + [상세 메타데이터 TXT]";
+        public bool HasManualCaptions => AvailableManualCaptions.Count > 0;
+
+        public bool ShowCaptionLanguageSelector => DownloadLyricsLrc && AvailableManualCaptions.Count > 1;
+
+        public string CaptionStatusText
+        {
+            get
+            {
+                if (!DownloadLyricsLrc)
+                    return "📝 가사(.lrc) 저장 꺼짐";
+                if (VideoInfo?.IsPlaylist == true)
+                    return "📝 재생목록: 곡별 수동 자막이 있으면 .lrc 저장 (자동 자막 제외)";
+                if (AvailableManualCaptions.Count == 0)
+                    return "📝 수동 자막 없음 (자동 생성 자막 제외 → .lrc 생략)";
+                return AvailableManualCaptions.Count == 1
+                    ? $"📝 수동 자막 감지: {SelectedManualCaption?.DisplayName} (.lrc 저장)"
+                    : $"📝 수동 자막 {AvailableManualCaptions.Count}개 감지 (.lrc 저장 대상 선택 가능)";
+            }
+        }
+
+        public string BatchTargetSummary
+        {
+            get
+            {
+                bool includeLrc = DownloadLyricsLrc && (VideoInfo?.IsPlaylist == true || HasManualCaptions);
+                string lrcSegment = includeLrc ? " + [수동 자막 LRC]" : string.Empty;
+                return $"✨ 일괄 저장 대상: [MP4 고화질 동영상] + [{SelectedAudioFormat.ShortLabel} 음원] + [원본 썸네일] + [상세 메타데이터 TXT]{lrcSegment}";
+            }
+        }
 
         [ObservableProperty]
         private string _saveFolderPath = Path.Combine(
@@ -87,6 +133,8 @@ namespace youtube_tool.ViewModels
             IsInfoLoaded = false;
             VideoInfo = null;
             ThumbnailImage = null;
+            AvailableManualCaptions = Array.Empty<CaptionTrackOption>();
+            SelectedManualCaption = null;
         }
 
         [RelayCommand]
@@ -112,6 +160,8 @@ namespace youtube_tool.ViewModels
                 var info = await _youtubeService.GetVideoInfoAsync(url, cts.Token);
                 VideoInfo = info;
                 VideoTitle = info.Title;
+                AvailableManualCaptions = info.ManualCaptions;
+                SelectedManualCaption = info.ManualCaptions.Count > 0 ? info.ManualCaptions[0] : null;
 
                 // 썸네일 비동기 로드 및 캐시 (이미 인코딩된 JPEG를 바이트 캐시에 저장해 다운로드 시 재사용)
                 if (!string.IsNullOrEmpty(info.ThumbnailUrl))
@@ -173,6 +223,8 @@ namespace youtube_tool.ViewModels
                 var url = VideoUrl.Trim();
 
                 var audioFormat = SelectedAudioFormat.Format;
+                var downloadLrc = DownloadLyricsLrc;
+                var preferredCaptionLang = SelectedManualCaption?.LanguageCode;
 
                 if (YouTubeService.IsPlaylistUrl(url))
                 {
@@ -183,6 +235,7 @@ namespace youtube_tool.ViewModels
                         ReportStatus,
                         VideoTitle,
                         audioFormat,
+                        downloadLrc,
                         cts.Token);
                 }
                 else
@@ -194,6 +247,8 @@ namespace youtube_tool.ViewModels
                         ReportStatus,
                         VideoTitle,
                         audioFormat: audioFormat,
+                        downloadLyricsLrc: downloadLrc,
+                        preferredCaptionLanguageCode: preferredCaptionLang,
                         cancellationToken: cts.Token);
                 }
             }
