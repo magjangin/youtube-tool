@@ -33,3 +33,9 @@ dotnet publish "youtube tool/youtube tool.csproj" -c Release -o publish
 | [dead-ends.md](docs/handover/dead-ends.md) | 실패·회피한 설계(`DownloadAsync` 2회 호출, `.mp3` 강제 이동, `<DebugType>none</DebugType>`) |
 | [environment-and-build.md](docs/handover/environment-and-build.md) | 기술 스택 정확한 버전, 빌드/배포 명령, `StripPublishPdbs` 및 산출물 경로 |
 | [README.md](README.md) | 저장소 루트 사용자 안내 문서 |
+
+## 취소와 시간 초과 구분 (2026-12-24)
+
+- `HttpClient`의 응답 시간 초과도 `OperationCanceledException`(`TaskCanceledException`)으로 온다. 그대로 잡으면 사용자가 누르지도 않은 "취소"로 알리게 된다.
+- 그래서 취소는 `catch (OperationCanceledException) when (토큰.IsCancellationRequested)`로만 잡고, 나머지는 일반 `catch`에서 `ErrorText.Of(ex)`로 알린다(`Services/ErrorText.cs`).
+- 여러 영상을 받을 때 하나의 시간 초과가 전체를 멈추지 않는다.

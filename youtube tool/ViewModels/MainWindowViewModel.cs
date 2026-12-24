@@ -183,14 +183,14 @@ namespace youtube_tool.ViewModels
                     ? "💡 재생목록 분석 완료! 제목 칸의 이름으로 폴더를 만들어 곡마다 저장합니다."
                     : "💡 동영상 분석 완료! 아래 [일괄 다운로드 시작] 버튼을 누르세요.");
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 ReportStatus("⏹ 작업이 취소되었습니다.");
                 IsInfoLoaded = false;
             }
             catch (Exception ex)
             {
-                ReportStatus($"❌ 동영상 분석 실패: {ex.Message}");
+                ReportStatus($"❌ 동영상 분석 실패: {ErrorText.Of(ex)}");
                 IsInfoLoaded = false;
             }
             finally
@@ -252,13 +252,13 @@ namespace youtube_tool.ViewModels
                         cancellationToken: cts.Token);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 ReportStatus("⏹ 작업이 취소되었습니다.");
             }
             catch (Exception ex)
             {
-                ReportStatus($"❌ 일괄 다운로드 실패: {ex.Message}");
+                ReportStatus($"❌ 일괄 다운로드 실패: {ErrorText.Of(ex)}");
             }
             finally
             {

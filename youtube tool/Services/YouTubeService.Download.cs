@@ -95,13 +95,13 @@ namespace youtube_tool.Services
                         downloadLyricsLrc: downloadLyricsLrc,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    statusCallback($"{prefix}❌ 건너뜀: {ex.Message}");
+                    statusCallback($"{prefix}❌ 건너뜀: {ErrorText.Of(ex)}");
                 }
 
                 if (!saved)
@@ -122,7 +122,7 @@ namespace youtube_tool.Services
                 var lines = failedTracks.Select(t => $"{t.Title}\t{t.Url}");
                 await File.WriteAllLinesAsync(Path.Combine(playlistFolder, "실패한 곡.txt"), lines, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -306,14 +306,14 @@ namespace youtube_tool.Services
                             cancellationToken).ConfigureAwait(false);
                         audioCompleted = true;
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
                         throw;
                     }
                     catch (Exception ex)
                     {
-                        firstError ??= $"오디오: {ex.Message}";
-                        statusCallback($"❌ 오디오 처리 실패: {ex.Message}");
+                        firstError ??= $"오디오: {ErrorText.Of(ex)}";
+                        statusCallback($"❌ 오디오 처리 실패: {ErrorText.Of(ex)}");
                     }
                 }, cancellationToken);
 
@@ -342,14 +342,14 @@ namespace youtube_tool.Services
                             cancellationToken).ConfigureAwait(false);
                         mp4Completed = true;
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
                         throw;
                     }
                     catch (Exception ex)
                     {
-                        firstError ??= $"동영상: {ex.Message}";
-                        statusCallback($"❌ 비디오 처리 실패: {ex.Message}");
+                        firstError ??= $"동영상: {ErrorText.Of(ex)}";
+                        statusCallback($"❌ 비디오 처리 실패: {ErrorText.Of(ex)}");
                     }
                 }, cancellationToken);
 
@@ -393,13 +393,13 @@ namespace youtube_tool.Services
                 if (thumbBytes != null)
                     await File.WriteAllBytesAsync(thumbPath, thumbBytes, cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                statusCallback($"썸네일 다운로드 실패 (건너뜀): {ex.Message}");
+                statusCallback($"썸네일 다운로드 실패 (건너뜀): {ErrorText.Of(ex)}");
             }
         }
 
@@ -426,13 +426,13 @@ namespace youtube_tool.Services
                 sb.AppendLine(videoInfo.Description);
                 await File.WriteAllTextAsync(infoPath, sb.ToString(), Encoding.UTF8, cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                statusCallback($"메타데이터 저장 실패 (건너뜀): {ex.Message}");
+                statusCallback($"메타데이터 저장 실패 (건너뜀): {ErrorText.Of(ex)}");
             }
         }
 

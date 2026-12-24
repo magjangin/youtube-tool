@@ -52,7 +52,7 @@ namespace youtube_tool.Services
 
                 return manualTracks;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -129,13 +129,13 @@ namespace youtube_tool.Services
                 await File.WriteAllTextAsync(lrcPath, lrcContent, Utf8NoBom, cancellationToken).ConfigureAwait(false);
                 return true;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                statusCallback($"가사(LRC) 저장 실패 (건너뜀): {ex.Message}");
+                statusCallback($"가사(LRC) 저장 실패 (건너뜀): {ErrorText.Of(ex)}");
                 return false;
             }
         }
