@@ -35,8 +35,8 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="YoutubeExplode" Version="6.6.2" />
-    <PackageReference Include="YoutubeExplode.Converter" Version="6.6.2" />
+    <PackageReference Include="YoutubeExplode" Version="6.6.4" />
+    <PackageReference Include="YoutubeExplode.Converter" Version="6.6.4" />
     <PackageReference Include="Xabe.FFmpeg.Downloader" Version="6.0.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>

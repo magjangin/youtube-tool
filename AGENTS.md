@@ -1,7 +1,7 @@
 # YouTube Batch Suite (AGENTS.md)
 
 유튜브 동영상/재생목록 URL 입력 한 번으로 동영상(`.mp4`), 오디오(`.mp3` 등), 포토샵 호환 고화질 썸네일(`_thumbnail.jpg`), 메타데이터(`_info.txt`), 업로더 수동 자막 가사(`.lrc`, 자동 생성 자막 제외)를 일괄 저장하는 Avalonia UI 데스크톱 앱(`youtube tool` v1.1.0).
-`.NET 10.0`(`net10.0`, `win-x64` Self-Contained SingleFile), `Avalonia 12.2.2`, `CommunityToolkit.Mvvm 8.4.2`, `YoutubeExplode 6.6.2`, `Xabe.FFmpeg.Downloader 6.0.2`, `SkiaSharp 3.119.4` 기반이다.
+`.NET 10.0`(`net10.0`, `win-x64` Self-Contained SingleFile), `Avalonia 12.2.2`, `CommunityToolkit.Mvvm 8.4.2`, `YoutubeExplode 6.6.4`, `Xabe.FFmpeg.Downloader 6.0.2`, `SkiaSharp 3.119.4` 기반이다.
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 1. **분석-다운로드 캐시 유지:** `YouTubeService`의 `_cachedVideo`, `_cachedThumbnail`, `_cachedPlaylist`, `_cachedManualCaptions` 스레드 안전 캐시로 중복 조회 및 썸네일 재인코딩을 생략한다.

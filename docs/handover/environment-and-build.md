@@ -4,7 +4,7 @@
 - **런타임 & 타겟:** `.NET 10.0` (`net10.0`, `win-x64` Self-Contained SingleFile)
 - **UI 프레임워크:** `Avalonia` / `Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` `12.2.2`
 - **MVVM:** `CommunityToolkit.Mvvm` `8.4.2`
-- **YouTube 추출:** `YoutubeExplode` `6.6.2` (및 `YoutubeExplode.Converter` `6.6.2`)
+- **YouTube 추출:** `YoutubeExplode` `6.6.4` (및 `YoutubeExplode.Converter` `6.6.4`)
 - **FFmpeg 런타임:** `Xabe.FFmpeg.Downloader` `6.0.2` (최초 1회 `%LOCALAPPDATA%\YouTubeTool\ffmpeg\ffmpeg.exe` 자동 다운로드)
 - **이미지 처리:** `SkiaSharp` `3.119.4` (썸네일 디코딩·유튜브 뮤직 단색 사이드바 자동 크롭·JPEG 100 인코딩)
 

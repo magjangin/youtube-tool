@@ -61,8 +61,8 @@ dotnet publish "youtube tool/youtube tool.csproj" -c Release -o publish
 
 ## 📦 주요 사용 라이브러리
 
-- [Avalonia UI](https://avaloniaui.net/) (`12.0.5`)
+- [Avalonia UI](https://avaloniaui.net/) (`12.2.2`)
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (`8.4.2`)
-- [YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode) (`6.6.2`)
+- [YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode) (`6.6.4`)
 - [SkiaSharp](https://github.com/mono/SkiaSharp) (`3.119.4`)
 - [Xabe.FFmpeg.Downloader](https://github.com/tomaszzmuda/Xabe.FFmpeg) (`6.0.2`)
