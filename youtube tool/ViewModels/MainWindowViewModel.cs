@@ -294,16 +294,17 @@ namespace youtube_tool.ViewModels
 
                 if (OperatingSystem.IsWindows())
                 {
-                    Process.Start(new ProcessStartInfo
+                    var psi = new ProcessStartInfo
                     {
                         FileName = "explorer.exe",
-                        Arguments = $"\"{SaveFolderPath}\"",
-                        UseShellExecute = true
-                    });
+                        UseShellExecute = false
+                    };
+                    psi.ArgumentList.Add(SaveFolderPath);
+                    using var _ = Process.Start(psi);
                 }
                 else
                 {
-                    Process.Start(new ProcessStartInfo
+                    using var _ = Process.Start(new ProcessStartInfo
                     {
                         FileName = SaveFolderPath,
                         UseShellExecute = true

@@ -289,7 +289,7 @@ namespace youtube_tool.Services
                 {
                     if (effectiveAudioStream == null || audioTempPath == null)
                     {
-                        firstError ??= "오디오: 다운로드 가능한 오디오 스트림이 없습니다.";
+                        Interlocked.CompareExchange(ref firstError, "오디오: 다운로드 가능한 오디오 스트림이 없습니다.", null);
                         statusCallback("❌ 오디오 스트림을 찾지 못했습니다.");
                         return;
                     }
@@ -312,7 +312,7 @@ namespace youtube_tool.Services
                     }
                     catch (Exception ex)
                     {
-                        firstError ??= $"오디오: {ErrorText.Of(ex)}";
+                        Interlocked.CompareExchange(ref firstError, $"오디오: {ErrorText.Of(ex)}", null);
                         statusCallback($"❌ 오디오 처리 실패: {ErrorText.Of(ex)}");
                     }
                 }, cancellationToken);
@@ -322,7 +322,7 @@ namespace youtube_tool.Services
                 {
                     if (effectiveVideoStream == null || videoTempPath == null)
                     {
-                        firstError ??= "동영상: 다운로드 가능한 비디오 스트림이 없습니다.";
+                        Interlocked.CompareExchange(ref firstError, "동영상: 다운로드 가능한 비디오 스트림이 없습니다.", null);
                         statusCallback("❌ 비디오 스트림을 찾지 못했습니다.");
                         return;
                     }
@@ -348,7 +348,7 @@ namespace youtube_tool.Services
                     }
                     catch (Exception ex)
                     {
-                        firstError ??= $"동영상: {ErrorText.Of(ex)}";
+                        Interlocked.CompareExchange(ref firstError, $"동영상: {ErrorText.Of(ex)}", null);
                         statusCallback($"❌ 비디오 처리 실패: {ErrorText.Of(ex)}");
                     }
                 }, cancellationToken);

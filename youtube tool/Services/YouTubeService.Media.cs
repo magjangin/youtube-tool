@@ -213,7 +213,33 @@ namespace youtube_tool.Services
             var stdOutTask = process.StandardOutput.ReadToEndAsync();
             var stdErrTask = process.StandardError.ReadToEndAsync();
 
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // 취소 시 프로세스 트리 종료 후 파이프 읽기 태스크가 미관찰 예외로 남지 않게 짧게 정리한다.
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                }
+
+                try
+                {
+                    await Task.WhenAll(stdOutTask, stdErrTask).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                }
+                catch
+                {
+                }
+
+                throw;
+            }
+
             await Task.WhenAll(stdOutTask, stdErrTask).ConfigureAwait(false);
 
             return (process.ExitCode, stdErrTask.Result);
