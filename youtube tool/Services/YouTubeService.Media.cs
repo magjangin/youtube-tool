@@ -178,8 +178,34 @@ namespace youtube_tool.Services
                 throw new InvalidOperationException($"FFmpeg MP4 병합 실패 (종료 코드 {retryExit}): {TrimError(retryErr)}");
         }
 
-        // FFmpeg 단일 변환/병합 무한 대기 방지 타임아웃
-        private static readonly TimeSpan FfmpegTimeout = TimeSpan.FromMinutes(30);
+        // 전체 시간으로 끊지 않는다. H.264가 없는 고해상도 영상은 다시 인코딩하므로 긴 영상은 30분을 쉽게 넘긴다.
+        // CPU를 전혀 쓰지 않는 상태가 이만큼 이어질 때만 멈춘 것으로 보고 끝낸다.
+        private static readonly TimeSpan FfmpegStallLimit = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan FfmpegStallPoll = TimeSpan.FromSeconds(5);
+
+        /// <summary>프로세스가 <paramref name="stallLimit"/> 동안 CPU를 쓰지 않으면 <paramref name="stallCts"/>를 취소한다.</summary>
+        internal static async Task CancelWhenStalledAsync(
+            Process process, TimeSpan stallLimit, TimeSpan poll, CancellationTokenSource stallCts)
+        {
+            try
+            {
+                var lastCpu = TimeSpan.Zero;
+                var idle = TimeSpan.Zero; // 시계 대신 확인 횟수로 세어 PC 절전 시간을 멈춤으로 오해하지 않는다.
+                while (idle < stallLimit)
+                {
+                    await Task.Delay(poll, stallCts.Token).ConfigureAwait(false);
+                    var cpu = process.TotalProcessorTime;
+                    idle = cpu == lastCpu ? idle + poll : TimeSpan.Zero;
+                    lastCpu = cpu;
+                }
+                stallCts.Cancel();
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException
+                                           or System.ComponentModel.Win32Exception)
+            {
+                // 작업이 끝났거나 취소됨
+            }
+        }
 
         private static async Task<(int ExitCode, string StdErr)> RunFfmpegAsync(
             IReadOnlyList<string> arguments,
@@ -198,14 +224,13 @@ namespace youtube_tool.Services
             foreach (var arg in arguments)
                 startInfo.ArgumentList.Add(arg);
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(FfmpegTimeout);
+            using var stallCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
             using var process = new Process { StartInfo = startInfo };
             if (!process.Start())
                 throw new InvalidOperationException("FFmpeg 프로세스를 시작할 수 없습니다.");
 
-            using var ctr = timeoutCts.Token.Register(() =>
+            using var ctr = stallCts.Token.Register(() =>
             {
                 try
                 {
@@ -219,14 +244,15 @@ namespace youtube_tool.Services
 
             var stdOutTask = process.StandardOutput.ReadToEndAsync();
             var stdErrTask = process.StandardError.ReadToEndAsync();
+            var stallWatch = CancelWhenStalledAsync(process, FfmpegStallLimit, FfmpegStallPoll, stallCts);
 
             try
             {
-                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                await process.WaitForExitAsync(stallCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // 취소/시간 초과 시 프로세스 트리 종료 후 파이프 읽기 태스크가 미관찰 예외로 남지 않게 짧게 정리한다.
+                // 취소/멈춤 감지 시 프로세스 트리 종료 후 파이프 읽기 태스크가 미관찰 예외로 남지 않게 짧게 정리한다.
                 try
                 {
                     if (!process.HasExited)
@@ -244,12 +270,14 @@ namespace youtube_tool.Services
                 {
                 }
 
-                if (!cancellationToken.IsCancellationRequested && timeoutCts.IsCancellationRequested)
-                    throw new TimeoutException($"FFmpeg 처리 시간이 초과되었습니다 ({(int)FfmpegTimeout.TotalMinutes}분).");
+                if (!cancellationToken.IsCancellationRequested)
+                    throw new TimeoutException($"FFmpeg가 {(int)FfmpegStallLimit.TotalMinutes}분 동안 멈춰 있어 중단했습니다.");
 
                 throw;
             }
 
+            stallCts.Cancel();
+            await stallWatch.ConfigureAwait(false);
             await Task.WhenAll(stdOutTask, stdErrTask).ConfigureAwait(false);
 
             return (process.ExitCode, stdErrTask.Result);
