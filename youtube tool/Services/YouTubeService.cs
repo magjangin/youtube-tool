@@ -29,13 +29,13 @@ namespace youtube_tool.Services
 
         private static readonly Regex InvalidFileNameRegex = BuildInvalidFileNameRegex();
 
-        [GeneratedRegex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        [GeneratedRegex("^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[1-9]|LPT[1-9])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
         private static partial Regex ReservedDeviceNameRegex();
 
         private static Regex BuildInvalidFileNameRegex()
         {
             var invalidChars = Regex.Escape(new string(Path.GetInvalidFileNameChars()));
-            return new Regex($"([{invalidChars}]*\\.+$)|([{invalidChars}])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+            return new Regex($"((?>[{invalidChars}]*)\\.+$)|([{invalidChars}])", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         }
 
         public YouTubeService()

@@ -29,7 +29,7 @@
 - **원시 오디오 확장자 강제 변경 버그 제거:** MP3 변환 실패 시 `.webm`/`.mp4` 원본 파일을 `.mp3`로 `File.Move`해 깨진 파일이 남던 폴백을 제거했습니다.
 - **FFmpeg 직접 프로세스 제어 (`RunFfmpegAsync`):** `ProcessStartInfo.ArgumentList`로 한글/공백/특수문자 경로 이스케이프 오류를 원천 차단하고, `CancellationToken` 등록으로 취소·창 종료 시 `process.Kill(entireProcessTree: true)`로 고아 프로세스를 즉시 정리합니다.
 - **스레드 안전 FFmpeg 초기화 (`EnsureFFmpegAsync`):** `SemaphoreSlim` 락으로 동시 초기화를 방지합니다.
-- **Windows 예약 파일명 방어 (`SanitizeFileName`):** 컴파일된 `InvalidFileNameRegex`와 `[GeneratedRegex]` `ReservedDeviceNameRegex`(`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`, `LPT1-9`)로 잘못된 파일명을 방지합니다.
+- **Windows 예약 파일명 방어 (`SanitizeFileName`):** 타임아웃(1초)이 적용된 컴파일 `InvalidFileNameRegex`와 `[GeneratedRegex]` `ReservedDeviceNameRegex`(`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1-9`, `LPT1-9`)로 잘못된 파일명을 방지합니다.
 - **UX 강화:** URL 입력창 `Enter` 키 바인딩(`FetchInfoCommand`), 작업 중 입력 잠금, `[⏹ 작업 취소]` 버튼 및 `MainWindow.OnClosing` 정리 추가.
 
 ## 3. 핵심 파일 구성

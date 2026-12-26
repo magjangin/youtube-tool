@@ -22,3 +22,13 @@ $RECYCLE.BIN/
 *.log
 *.tmp
 *.part
+
+# 비밀키 / 인증서
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+*.pem
+client_secret*.json
+credentials*.json

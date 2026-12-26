@@ -178,6 +178,9 @@ namespace youtube_tool.Services
                 throw new InvalidOperationException($"FFmpeg MP4 병합 실패 (종료 코드 {retryExit}): {TrimError(retryErr)}");
         }
 
+        // FFmpeg 단일 변환/병합 무한 대기 방지 타임아웃
+        private static readonly TimeSpan FfmpegTimeout = TimeSpan.FromMinutes(30);
+
         private static async Task<(int ExitCode, string StdErr)> RunFfmpegAsync(
             IReadOnlyList<string> arguments,
             CancellationToken cancellationToken)
@@ -195,11 +198,14 @@ namespace youtube_tool.Services
             foreach (var arg in arguments)
                 startInfo.ArgumentList.Add(arg);
 
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(FfmpegTimeout);
+
             using var process = new Process { StartInfo = startInfo };
             if (!process.Start())
                 throw new InvalidOperationException("FFmpeg 프로세스를 시작할 수 없습니다.");
 
-            using var ctr = cancellationToken.Register(() =>
+            using var ctr = timeoutCts.Token.Register(() =>
             {
                 try
                 {
@@ -216,11 +222,11 @@ namespace youtube_tool.Services
 
             try
             {
-                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // 취소 시 프로세스 트리 종료 후 파이프 읽기 태스크가 미관찰 예외로 남지 않게 짧게 정리한다.
+                // 취소/시간 초과 시 프로세스 트리 종료 후 파이프 읽기 태스크가 미관찰 예외로 남지 않게 짧게 정리한다.
                 try
                 {
                     if (!process.HasExited)
@@ -237,6 +243,9 @@ namespace youtube_tool.Services
                 catch
                 {
                 }
+
+                if (!cancellationToken.IsCancellationRequested && timeoutCts.IsCancellationRequested)
+                    throw new TimeoutException($"FFmpeg 처리 시간이 초과되었습니다 ({(int)FfmpegTimeout.TotalMinutes}분).");
 
                 throw;
             }

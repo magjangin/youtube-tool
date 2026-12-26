@@ -19,7 +19,9 @@ namespace youtube_tool.ViewModels
         private readonly object _progressLock = new();
         private CancellationTokenSource? _cts;
         private double _lastReportedProgress = -1;
-        private bool _disposed;
+        private int _disposed;
+
+        private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
         [ObservableProperty]
         private string _videoUrl = string.Empty;
@@ -158,6 +160,9 @@ namespace youtube_tool.ViewModels
 
                 var url = VideoUrl.Trim();
                 var info = await _youtubeService.GetVideoInfoAsync(url, cts.Token);
+                if (IsDisposed || cts.IsCancellationRequested)
+                    return;
+
                 VideoInfo = info;
                 VideoTitle = info.Title;
                 AvailableManualCaptions = info.ManualCaptions;
@@ -167,6 +172,9 @@ namespace youtube_tool.ViewModels
                 if (!string.IsNullOrEmpty(info.ThumbnailUrl))
                 {
                     var jpegBytes = await _youtubeService.GetThumbnailJpegAsync(info.Id, info.ThumbnailUrl, cts.Token);
+                    if (IsDisposed || cts.IsCancellationRequested)
+                        return;
+
                     if (jpegBytes != null)
                     {
                         using var ms = new MemoryStream(jpegBytes);
@@ -186,17 +194,20 @@ namespace youtube_tool.ViewModels
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 ReportStatus("⏹ 작업이 취소되었습니다.");
-                IsInfoLoaded = false;
+                if (!IsDisposed)
+                    IsInfoLoaded = false;
             }
             catch (Exception ex)
             {
                 ReportStatus($"❌ 동영상 분석 실패: {ErrorText.Of(ex)}");
-                IsInfoLoaded = false;
+                if (!IsDisposed)
+                    IsInfoLoaded = false;
             }
             finally
             {
                 EndOperation(cts);
-                IsDownloading = false;
+                if (!IsDisposed)
+                    IsDownloading = false;
             }
         }
 
@@ -263,19 +274,16 @@ namespace youtube_tool.ViewModels
             finally
             {
                 EndOperation(cts);
-                IsDownloading = false;
+                if (!IsDisposed)
+                    IsDownloading = false;
             }
         }
 
         [RelayCommand]
         public void Cancel()
         {
-            var cts = _cts;
-            if (cts is { IsCancellationRequested: false })
-            {
-                cts.Cancel();
+            if (SafeCancel(Volatile.Read(ref _cts)))
                 ReportStatus("⏹ 작업 취소 중...");
-            }
         }
 
         [RelayCommand]
@@ -289,8 +297,9 @@ namespace youtube_tool.ViewModels
                     return;
                 }
 
-                if (!Directory.Exists(SaveFolderPath))
-                    Directory.CreateDirectory(SaveFolderPath);
+                var folderPath = Path.GetFullPath(SaveFolderPath.Trim());
+                if (!Directory.Exists(folderPath))
+                    Directory.CreateDirectory(folderPath);
 
                 if (OperatingSystem.IsWindows())
                 {
@@ -299,19 +308,19 @@ namespace youtube_tool.ViewModels
                         FileName = "explorer.exe",
                         UseShellExecute = false
                     };
-                    psi.ArgumentList.Add(SaveFolderPath);
+                    psi.ArgumentList.Add(folderPath);
                     using var _ = Process.Start(psi);
                 }
                 else
                 {
                     using var _ = Process.Start(new ProcessStartInfo
                     {
-                        FileName = SaveFolderPath,
+                        FileName = folderPath,
                         UseShellExecute = true
                     });
                 }
 
-                ReportStatus($"📂 저장 폴더를 열었습니다: {SaveFolderPath}");
+                ReportStatus($"📂 저장 폴더를 열었습니다: {folderPath}");
             }
             catch (Exception ex)
             {
@@ -319,13 +328,31 @@ namespace youtube_tool.ViewModels
             }
         }
 
+        private static bool SafeCancel(CancellationTokenSource? cts)
+        {
+            if (cts == null)
+                return false;
+
+            try
+            {
+                if (cts.IsCancellationRequested)
+                    return false;
+                cts.Cancel();
+                return true;
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+
         private CancellationTokenSource BeginOperation()
         {
             var previous = Interlocked.Exchange(ref _cts, null);
-            previous?.Cancel();
+            SafeCancel(previous);
 
             var next = new CancellationTokenSource();
-            _cts = next;
+            Volatile.Write(ref _cts, next);
             return next;
         }
 
@@ -336,14 +363,24 @@ namespace youtube_tool.ViewModels
 
         private void ReportStatus(string message)
         {
+            if (IsDisposed)
+                return;
+
             if (Dispatcher.UIThread.CheckAccess())
                 StatusMessage = message;
             else
-                Dispatcher.UIThread.Post(() => StatusMessage = message);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!IsDisposed)
+                        StatusMessage = message;
+                });
         }
 
         private void ReportProgress(double fraction)
         {
+            if (IsDisposed)
+                return;
+
             double percent = Math.Clamp(fraction * 100.0, 0.0, 100.0);
             lock (_progressLock)
             {
@@ -359,17 +396,20 @@ namespace youtube_tool.ViewModels
             if (Dispatcher.UIThread.CheckAccess())
                 ProgressValue = percent;
             else
-                Dispatcher.UIThread.Post(() => ProgressValue = percent);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!IsDisposed)
+                        ProgressValue = percent;
+                });
         }
 
         public void Dispose()
         {
-            if (_disposed)
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
                 return;
-            _disposed = true;
 
             var cts = Interlocked.Exchange(ref _cts, null);
-            cts?.Cancel();
+            SafeCancel(cts);
 
             ThumbnailImage = null;
             _youtubeService.Dispose();

@@ -9,6 +9,8 @@ namespace youtube_tool
 {
     public partial class MainWindow : Window
     {
+        private bool _isClosing;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -17,6 +19,7 @@ namespace youtube_tool
 
         protected override void OnClosing(WindowClosingEventArgs e)
         {
+            _isClosing = true;
             if (DataContext is MainWindowViewModel vm)
             {
                 vm.Cancel();
@@ -39,6 +42,9 @@ namespace youtube_tool
                         AllowMultiple = false
                     });
 
+                    if (_isClosing)
+                        return;
+
                     if (folders.Count > 0 && DataContext is MainWindowViewModel vm)
                     {
                         string? localPath = folders[0].TryGetLocalPath();
@@ -53,7 +59,7 @@ namespace youtube_tool
             catch (Exception ex)
             {
                 Debug.WriteLine($"[youtube tool] SelectFolder_Click error: {ex.Message}");
-                if (DataContext is MainWindowViewModel vm)
+                if (!_isClosing && DataContext is MainWindowViewModel vm)
                 {
                     vm.StatusMessage = $"❌ 폴더 선택 실패: {ex.Message}";
                 }
