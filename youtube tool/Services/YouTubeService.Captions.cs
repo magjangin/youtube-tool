@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -126,7 +127,16 @@ namespace youtube_tool.Services
                 if (string.IsNullOrWhiteSpace(lrcContent))
                     return false;
 
-                await File.WriteAllTextAsync(lrcPath, lrcContent, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+                var tempLrcPath = lrcPath + ".tmp";
+                try
+                {
+                    await File.WriteAllTextAsync(tempLrcPath, lrcContent, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+                    File.Move(tempLrcPath, lrcPath, overwrite: true);
+                }
+                finally
+                {
+                    TryDeleteFile(tempLrcPath);
+                }
                 return true;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -191,7 +201,7 @@ namespace youtube_tool.Services
             int totalMinutes = (int)offset.TotalMinutes;
             int seconds = offset.Seconds;
             int centiseconds = offset.Milliseconds / 10;
-            return $"[{totalMinutes:00}:{seconds:00}.{centiseconds:00}]";
+            return string.Create(CultureInfo.InvariantCulture, $"[{totalMinutes:00}:{seconds:00}.{centiseconds:00}]");
         }
 
         private static string SanitizeLrcTagValue(string value) =>

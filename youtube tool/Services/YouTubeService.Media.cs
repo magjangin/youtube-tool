@@ -1,6 +1,8 @@
 using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -103,7 +105,7 @@ namespace youtube_tool.Services
             };
             args.AddRange(codecArgs);
             args.Add("-threads");
-            args.Add(Environment.ProcessorCount.ToString());
+            args.Add(Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture));
             args.Add(audioOutputPath);
             return args;
         }
@@ -149,7 +151,7 @@ namespace youtube_tool.Services
                     copyArgs.AddRange(["-b:a", "192k"]);
                 copyArgs.AddRange([
                     "-movflags", "+faststart",
-                    "-threads", Environment.ProcessorCount.ToString(),
+                    "-threads", Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture),
                     videoOutputPath
                 ]);
 
@@ -168,7 +170,7 @@ namespace youtube_tool.Services
                 encodeArgs.AddRange(["-b:a", "192k"]);
             encodeArgs.AddRange([
                 "-movflags", "+faststart",
-                "-threads", Environment.ProcessorCount.ToString(),
+                "-threads", Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture),
                 videoOutputPath
             ]);
 

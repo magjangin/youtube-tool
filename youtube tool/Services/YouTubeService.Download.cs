@@ -1,5 +1,7 @@
 using System;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -391,7 +393,18 @@ namespace youtube_tool.Services
 
                 var thumbBytes = await GetThumbnailJpegAsync(videoInfo.Id, videoInfo.ThumbnailUrl, cancellationToken).ConfigureAwait(false);
                 if (thumbBytes != null)
-                    await File.WriteAllBytesAsync(thumbPath, thumbBytes, cancellationToken).ConfigureAwait(false);
+                {
+                    var tempThumbPath = thumbPath + ".tmp";
+                    try
+                    {
+                        await File.WriteAllBytesAsync(tempThumbPath, thumbBytes, cancellationToken).ConfigureAwait(false);
+                        File.Move(tempThumbPath, thumbPath, overwrite: true);
+                    }
+                    finally
+                    {
+                        TryDeleteFile(tempThumbPath);
+                    }
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -418,13 +431,22 @@ namespace youtube_tool.Services
                     sb.AppendLine($"유튜브 원본 제목: {videoInfo.Title}");
                 sb.AppendLine($"채널: {videoInfo.Channel}");
                 if (videoInfo.UploadDate.HasValue)
-                    sb.AppendLine($"게시일: {videoInfo.UploadDate.Value:yyyy-MM-dd}");
+                    sb.AppendLine($"게시일: {videoInfo.UploadDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
                 sb.AppendLine($"재생시간: {videoInfo.Duration}");
                 sb.AppendLine($"URL: {videoInfo.Url}");
                 sb.AppendLine(new string('-', 50));
                 sb.AppendLine("설명:");
                 sb.AppendLine(videoInfo.Description);
-                await File.WriteAllTextAsync(infoPath, sb.ToString(), Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+                var tempInfoPath = infoPath + ".tmp";
+                try
+                {
+                    await File.WriteAllTextAsync(tempInfoPath, sb.ToString(), Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+                    File.Move(tempInfoPath, infoPath, overwrite: true);
+                }
+                finally
+                {
+                    TryDeleteFile(tempInfoPath);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

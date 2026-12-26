@@ -284,7 +284,8 @@ namespace youtube_tool.Services
             if (string.IsNullOrWhiteSpace(sanitized))
                 return "YouTube_Video";
 
-            if (ReservedDeviceNameRegex().IsMatch(sanitized))
+            var baseName = sanitized.Split('.', 2)[0].TrimEnd(' ');
+            if (ReservedDeviceNameRegex().IsMatch(baseName))
                 sanitized = $"_{sanitized}";
 
             return sanitized;
