@@ -19,6 +19,7 @@ namespace youtube_tool.ViewModels
         private readonly object _progressLock = new();
         private CancellationTokenSource? _cts;
         private double _lastReportedProgress = -1;
+        private long _lastProgressPostTicks;
         private int _disposed;
 
         private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
@@ -177,8 +178,17 @@ namespace youtube_tool.ViewModels
 
                     if (jpegBytes != null)
                     {
-                        using var ms = new MemoryStream(jpegBytes);
-                        ThumbnailImage = new Bitmap(ms);
+                        var bmp = await Task.Run(() =>
+                        {
+                            using var ms = new MemoryStream(jpegBytes, writable: false);
+                            return new Bitmap(ms);
+                        }, cts.Token);
+                        if (IsDisposed || cts.IsCancellationRequested)
+                        {
+                            bmp.Dispose();
+                            return;
+                        }
+                        ThumbnailImage = bmp;
                     }
                 }
                 else
@@ -228,6 +238,7 @@ namespace youtube_tool.ViewModels
             {
                 IsDownloading = true;
                 _lastReportedProgress = -1;
+                _lastProgressPostTicks = 0;
                 ReportProgress(0);
 
                 var progress = new UiProgressAdapter(ReportProgress);
@@ -384,15 +395,18 @@ namespace youtube_tool.ViewModels
                 return;
 
             double percent = Math.Clamp(fraction * 100.0, 0.0, 100.0);
+            long now = Environment.TickCount64;
             lock (_progressLock)
             {
                 if (percent > 0.0 && _lastReportedProgress > percent)
                     percent = _lastReportedProgress;
 
-                if (percent is > 0.0 and < 100.0 && Math.Abs(percent - _lastReportedProgress) < 0.2)
+                if (percent is > 0.0 and < 100.0 &&
+                    (Math.Abs(percent - _lastReportedProgress) < 0.2 || now - _lastProgressPostTicks < 50))
                     return;
 
                 _lastReportedProgress = percent;
+                _lastProgressPostTicks = now;
             }
 
             if (Dispatcher.UIThread.CheckAccess())
