@@ -39,3 +39,7 @@ dotnet publish "youtube tool/youtube tool.csproj" -c Release -o publish
 - `HttpClient`의 응답 시간 초과도 `OperationCanceledException`(`TaskCanceledException`)으로 온다. 그대로 잡으면 사용자가 누르지도 않은 "취소"로 알리게 된다.
 - 그래서 취소는 `catch (OperationCanceledException) when (토큰.IsCancellationRequested)`로만 잡고, 나머지는 일반 `catch`에서 `ErrorText.Of(ex)`로 알린다(`Services/ErrorText.cs`).
 - 여러 영상을 받을 때 하나의 시간 초과가 전체를 멈추지 않는다.
+
+## UI/수명주기 보강 (2026-12-31)
+
+- `MainWindowViewModel.BeginOperation()`: `_cts` 교체 직후 `IsDisposed`를 재확인해 `Dispose()`와의 동시 실행 시 새 CTS가 취소되지 않는 경합을 차단.

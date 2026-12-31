@@ -353,6 +353,8 @@ namespace youtube_tool.ViewModels
 
             var next = new CancellationTokenSource();
             Volatile.Write(ref _cts, next);
+            if (IsDisposed)
+                SafeCancel(Interlocked.Exchange(ref _cts, null));
             return next;
         }
 
